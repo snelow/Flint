@@ -106,80 +106,8 @@
     }));
   }
 
-  // ---------------- MOVABLE FLOATING WINDOWS ----------------
-  let topWindowZ = 60;
-
-  function bringToFront(dialogEl) {
-    dialogEl.style.zIndex = String(++topWindowZ);
-  }
-
-  function clampWindowPosition(dialogEl) {
-    if (!dialogEl.classList.contains('open')) return;
-    const rect = dialogEl.getBoundingClientRect();
-    const maxL = Math.max(8, window.innerWidth - rect.width - 8);
-    const maxT = Math.max(8, window.innerHeight - 44);
-    const curL = parseFloat(dialogEl.style.left);
-    const curT = parseFloat(dialogEl.style.top);
-    const left = Number.isFinite(curL) ? Math.max(8, Math.min(maxL, curL)) : 8;
-    const top = Number.isFinite(curT) ? Math.max(8, Math.min(maxT, curT)) : 68;
-    dialogEl.style.left = `${Math.round(left)}px`;
-    dialogEl.style.top = `${Math.round(top)}px`;
-  }
-
-  function setupMovableWindow(dialogEl, defaultOffset) {
-    const titlebar = dialogEl?.querySelector('.window-titlebar');
-    if (!dialogEl || !titlebar) return () => {};
-
-    dialogEl.addEventListener('pointerdown', () => bringToFront(dialogEl));
-
-    titlebar.addEventListener('pointerdown', e => {
-      if (e.button !== 0 || e.target.closest('.window-close')) return;
-      e.preventDefault();
-      bringToFront(dialogEl);
-
-      const rect = dialogEl.getBoundingClientRect();
-      const startX = e.clientX;
-      const startY = e.clientY;
-      const startL = rect.left;
-      const startT = rect.top;
-      const maxL = Math.max(8, window.innerWidth - rect.width - 8);
-      const maxT = Math.max(8, window.innerHeight - 44);
-
-      titlebar.setPointerCapture(e.pointerId);
-
-      const onMove = ev => {
-        const nextL = Math.max(8, Math.min(maxL, startL + (ev.clientX - startX)));
-        const nextT = Math.max(8, Math.min(maxT, startT + (ev.clientY - startY)));
-        dialogEl.style.left = `${Math.round(nextL)}px`;
-        dialogEl.style.top = `${Math.round(nextT)}px`;
-      };
-      const onEnd = ev => {
-        titlebar.removeEventListener('pointermove', onMove);
-        titlebar.removeEventListener('pointerup', onEnd);
-        titlebar.removeEventListener('pointercancel', onEnd);
-        if (titlebar.hasPointerCapture(ev.pointerId)) {
-          titlebar.releasePointerCapture(ev.pointerId);
-        }
-      };
-
-      titlebar.addEventListener('pointermove', onMove);
-      titlebar.addEventListener('pointerup', onEnd);
-      titlebar.addEventListener('pointercancel', onEnd);
-    });
-
-    return () => {
-      if (!dialogEl.dataset.positioned) {
-        const rect = dialogEl.getBoundingClientRect();
-        const left = (window.innerWidth - rect.width) / 2 + defaultOffset.x;
-        const top = Math.max(66, (window.innerHeight - rect.height) * 0.28 + defaultOffset.y);
-        dialogEl.style.left = `${Math.round(left)}px`;
-        dialogEl.style.top = `${Math.round(top)}px`;
-        dialogEl.dataset.positioned = '1';
-      }
-      clampWindowPosition(dialogEl);
-      bringToFront(dialogEl);
-    };
-  }
+  // ---------------- MOVABLE FLOATING WINDOWS (delegated to windows.js) ----------------
+  const { clampWindowPosition, setupMovableWindow } = window.FlintWindows;
 
   const placeThemesWindow = setupMovableWindow(themesDialog, { x: -24, y: 0 });
   const placeSettingsWindow = setupMovableWindow(settingsDialog, { x: 24, y: 24 });
@@ -264,138 +192,6 @@
     }
   }
 
-  let _agyStatusCache = null;
-  let _agyStatusLoading = false;
-  let _agySelectedEffort = 'low';
-
-  function _formatAgyReset(isoStr, pct) {
-    if (!isoStr || isoStr.startsWith('1970-')) return pct >= 100 ? 'Full' : '';
-    const ms = Date.parse(isoStr) - Date.now();
-    if (!Number.isFinite(ms) || ms <= 0) return 'Soon';
-    const mins = Math.round(ms / 60000);
-    const d = Math.floor(mins / 1440);
-    const h = Math.floor((mins % 1440) / 60);
-    const m = mins % 60;
-    if (d > 0) return `resets ${d}d ${h}h`;
-    if (h > 0) return `resets ${h}h ${m}m`;
-    return `resets ${m}m`;
-  }
-
-  function _setAgyEffortUI(eff) {
-    _agySelectedEffort = (eff === 'medium' || eff === 'high') ? eff : 'low';
-    document.querySelectorAll('#toolAgyEffortPills .agy-eff-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.effort === _agySelectedEffort);
-    });
-  }
-
-  function _populateAgyModelSelect(models, currentVal) {
-    const sel = $('toolAgyModelSelect');
-    if (!sel) return;
-    const prev = currentVal !== undefined ? currentVal : sel.value;
-    sel.innerHTML = '<option value="">Default AGY Model (Auto)</option>';
-    const list = Array.isArray(models) ? models : [];
-    const gemini = list.filter(m => m.id.startsWith('gemini'));
-    const other = list.filter(m => !m.id.startsWith('gemini'));
-    const addGroup = (label, items) => {
-      if (!items.length) return;
-      const og = document.createElement('optgroup');
-      og.label = label;
-      for (const m of items) {
-        const opt = document.createElement('option');
-        opt.value = m.id;
-        opt.textContent = m.label || m.id;
-        og.appendChild(opt);
-      }
-      sel.appendChild(og);
-    };
-    addGroup('Gemini', gemini);
-    addGroup('Claude & Others', other);
-    if (prev && Array.from(sel.options).some(o => o.value === prev)) {
-      sel.value = prev;
-    } else if (prev && !list.length) {
-      const opt = document.createElement('option');
-      opt.value = prev;
-      opt.textContent = prev;
-      sel.appendChild(opt);
-      sel.value = prev;
-    } else {
-      sel.value = '';
-    }
-  }
-
-  function _renderAgyQuota(data) {
-    const grid = $('agyQuotaGrid');
-    const dot = $('agyQuotaDot');
-    const meta = $('agyQuotaMeta');
-    if (!grid) return;
-    if (!data || !data.ok) {
-      if (dot) dot.classList.add('err');
-      if (meta) meta.textContent = 'Unavailable';
-      grid.innerHTML = `<div class="agy-quota-loading">${escapeHtml((data && data.error) || 'Could not load AGY quota.')}</div>`;
-      return;
-    }
-    if (dot) dot.classList.remove('err');
-    if (meta && data.fetched_at) {
-      const age = Math.max(0, Math.round(Date.now() / 1000 - data.fetched_at));
-      meta.textContent = age < 15 ? 'Just now' : (age < 60 ? `${age}s ago` : `${Math.round(age / 60)}m ago`);
-    }
-    const groups = Array.isArray(data.groups) ? data.groups : [];
-    if (!groups.length) {
-      grid.innerHTML = '<div class="agy-quota-loading">No quota data returned.</div>';
-      return;
-    }
-    grid.innerHTML = groups.map(g => {
-      const shortName = String(g.name || 'Models').replace(/\s+models$/i, '');
-      const rows = (g.buckets || []).map(b => {
-        const pct = Math.max(0, Math.min(100, Number(b.pct ?? 0)));
-        const cls = pct < 15 ? 'low' : (pct < 40 ? 'warn' : '');
-        const winLbl = b.window === '5h' ? '5-Hour' : (b.window === 'weekly' ? 'Weekly' : (b.name || 'Limit'));
-        const resetStr = _formatAgyReset(b.reset_time, pct);
-        return (
-          `<div class="agy-q-row">` +
-            `<div class="agy-q-meta">` +
-              `<span class="agy-q-win">${escapeHtml(winLbl)}</span>` +
-              `<span class="agy-q-reset">${escapeHtml(resetStr)}</span>` +
-              `<span class="agy-q-val">${pct}%</span>` +
-            `</div>` +
-            `<div class="agy-q-track"><div class="agy-q-fill ${cls}" style="width:${pct}%"></div></div>` +
-          `</div>`
-        );
-      }).join('');
-      return `<div class="agy-q-card"><div class="agy-q-group">${escapeHtml(shortName)}</div>${rows}</div>`;
-    }).join('');
-  }
-
-  async function refreshAgyStatus(force = false) {
-    if (_agyStatusLoading) return;
-    if (!force && _agyStatusCache && (Date.now() / 1000 - (_agyStatusCache.fetched_at || 0)) < 120) {
-      _renderAgyQuota(_agyStatusCache);
-      _populateAgyModelSelect(_agyStatusCache.models, $('toolWebModelName').value.trim());
-      return;
-    }
-    _agyStatusLoading = true;
-    const btn = $('btnRefreshAgyQuota');
-    const grid = $('agyQuotaGrid');
-    if (btn) btn.classList.add('loading');
-    if (grid && (!_agyStatusCache || force)) {
-      grid.innerHTML = '<div class="agy-quota-loading">Fetching live AGY quota &amp; models…</div>';
-    }
-    try {
-      const r = await fetch('/api/tools/agy-status' + (force ? '?refresh=1' : ''));
-      const data = await r.json();
-      if (data && data.ok) _agyStatusCache = data;
-      _renderAgyQuota(data);
-      if (data && Array.isArray(data.models) && data.models.length) {
-        _populateAgyModelSelect(data.models, $('toolWebModelName').value.trim());
-      }
-    } catch (e) {
-      _renderAgyQuota({ ok: false, error: e.message || 'Fetch failed' });
-    } finally {
-      _agyStatusLoading = false;
-      if (btn) btn.classList.remove('loading');
-    }
-  }
-
   function syncToolsFormFields() {
     const sp = $('toolSearchProvider').value;
     $('toolSearchKeyRow').style.display = sp === 'duckduckgo' ? 'none' : 'block';
@@ -412,7 +208,7 @@
       $('toolWebModelName').placeholder = wp === 'gemini' ? 'gemini-2.5-flash' : 'gpt-4o-mini';
     }
     if (isAgy) {
-      refreshAgyStatus(false);
+      window.FlintAgy?.refreshStatus(false);
     }
   }
 
@@ -442,8 +238,8 @@
       $('toolSearchApiKey').value = cfg.search_api_key || '';
       $('toolWebModelProvider').value = cfg.web_model_provider || 'gemini';
       $('toolWebModelName').value = cfg.web_model_name || '';
-      _populateAgyModelSelect(_agyStatusCache ? _agyStatusCache.models : [], cfg.web_model_name || '');
-      _setAgyEffortUI(cfg.web_model_effort || 'low');
+      window.FlintAgy?.populateModelSelect(window.FlintAgy.getCachedModels(), cfg.web_model_name || '');
+      window.FlintAgy?.setEffortUI(cfg.web_model_effort || 'low');
       $('toolWebModelBaseUrl').value = cfg.web_model_base_url || '';
       $('toolWebModelApiKey').value = cfg.web_model_api_key || '';
       syncToolsFormFields();
@@ -468,14 +264,6 @@
   $('btnCancelTools').addEventListener('click', () => setToolsOpen(false));
   $('toolSearchProvider').addEventListener('change', syncToolsFormFields);
   $('toolWebModelProvider').addEventListener('change', syncToolsFormFields);
-  $('toolAgyModelSelect')?.addEventListener('change', () => {
-    $('toolWebModelName').value = $('toolAgyModelSelect').value;
-  });
-  $('toolAgyEffortPills')?.addEventListener('click', e => {
-    const btn = e.target.closest('.agy-eff-btn');
-    if (btn && btn.dataset.effort) _setAgyEffortUI(btn.dataset.effort);
-  });
-  $('btnRefreshAgyQuota')?.addEventListener('click', () => refreshAgyStatus(true));
   $('btnSaveTools').addEventListener('click', async () => {
     const wp = $('toolWebModelProvider').value;
     const modelNameVal = wp === 'agy'
@@ -496,7 +284,7 @@
       search_api_key: $('toolSearchApiKey').value.trim(),
       web_model_provider: wp,
       web_model_name: modelNameVal,
-      web_model_effort: _agySelectedEffort,
+      web_model_effort: window.FlintAgy ? window.FlintAgy.getEffort() : 'low',
       web_model_base_url: $('toolWebModelBaseUrl').value.trim(),
       web_model_api_key: $('toolWebModelApiKey').value.trim()
     };
@@ -513,145 +301,9 @@
     }
   });
 
-  // ---------------- DISCORD BOT POP-OUT WINDOW ----------------
-  let discordWhitelist = [];
-  let discordStatusTimer = null;
-
-  function renderDiscordWhitelist() {
-    const listEl = $('discordWlList');
-    const countEl = $('discordWlCount');
-    countEl.textContent = `${discordWhitelist.length} user${discordWhitelist.length === 1 ? '' : 's'}`;
-    listEl.innerHTML = '';
-    if (!discordWhitelist.length) {
-      listEl.innerHTML = '<div class="discord-wl-empty">Only Main Owner can use the bot.</div>';
-      return;
-    }
-    discordWhitelist.forEach((item, idx) => {
-      const chip = document.createElement('div');
-      chip.className = 'discord-wl-chip';
-      const lbl = item.label ? `<strong>${escapeHtml(item.label)}</strong> · ` : '';
-      chip.innerHTML = `<span>${lbl}<code>${escapeHtml(item.id)}</code></span><button type="button" class="discord-wl-rm" title="Remove">&times;</button>`;
-      chip.querySelector('.discord-wl-rm').addEventListener('click', () => {
-        discordWhitelist.splice(idx, 1);
-        renderDiscordWhitelist();
-      });
-      listEl.appendChild(chip);
-    });
-  }
-
-  function applyDiscordStatusUi(st) {
-    const badge = $('discordStatusBadge');
-    const sum = $('discordSummaryMeta');
-    const stateStr = st?.state || 'offline';
-    badge.classList.remove('online', 'offline');
-    if (stateStr === 'online') {
-      const gLabel = st.guilds ? ` · ${st.guilds} ${st.guilds === 1 ? 'server' : 'servers'}` : '';
-      const txt = `Online · @${st.bot_tag || 'Flint'}${gLabel}`;
-      badge.textContent = txt;
-      badge.classList.add('online');
-      sum.textContent = txt;
-    } else if (stateStr === 'connecting') {
-      badge.textContent = 'Connecting...';
-      sum.textContent = 'Connecting...';
-    } else if (stateStr === 'error') {
-      badge.textContent = `Error: ${(st.error || 'failed').slice(0, 42)}`;
-      badge.classList.add('offline');
-      sum.textContent = 'Error';
-    } else {
-      badge.textContent = 'Offline';
-      badge.classList.add('offline');
-      sum.textContent = 'Offline';
-    }
-  }
-
-  async function refreshDiscordConfig() {
-    try {
-      const r = await fetch('/api/discord/config');
-      const cfg = await r.json();
-      $('chkDiscordEnabled').checked = !!cfg.enabled;
-      $('chkDiscordTools').checked = cfg.enable_tools !== false;
-      $('discordBotToken').value = '';
-      $('discordBotToken').placeholder = cfg.has_token ? `Saved (${cfg.token_masked})` : 'Paste Discord Bot Token...';
-      $('discordTokenMeta').textContent = cfg.has_token ? 'Saved' : 'Not set';
-      $('discordOwnerId').value = cfg.owner_id || '';
-      $('discordCtxMsgs').value = String(cfg.context_messages ?? 15);
-      $('discordThinkLevel').value = cfg.think_level || 'low';
-      discordWhitelist = Array.isArray(cfg.whitelist) ? cfg.whitelist.map(x => ({ id: String(x.id || ''), label: String(x.label || '') })).filter(x => x.id) : [];
-      renderDiscordWhitelist();
-      applyDiscordStatusUi(cfg.status);
-    } catch (_) {
-      $('discordSummaryMeta').textContent = 'Unavailable';
-    }
-  }
-
-  function setDiscordOpen(open) {
-    discordDialog.classList.toggle('open', open);
-    if (discordStatusTimer) { clearInterval(discordStatusTimer); discordStatusTimer = null; }
-    if (open) {
-      refreshDiscordConfig();
-      placeDiscordWindow();
-      discordStatusTimer = setInterval(async () => {
-        if (!discordDialog.classList.contains('open')) return;
-        try {
-          const r = await fetch('/api/discord/status');
-          applyDiscordStatusUi(await r.json());
-        } catch (_) {}
-      }, 2500);
-    }
-  }
-
-  $('btnOpenDiscordWindow').addEventListener('click', e => {
-    e.stopPropagation();
-    setDiscordOpen(true);
-  });
-  $('btnCloseDiscord').addEventListener('click', () => setDiscordOpen(false));
-  $('btnCancelDiscord').addEventListener('click', () => setDiscordOpen(false));
-  $('btnAddDiscordWl').addEventListener('click', () => {
-    const uid = $('discordWlIdInput').value.replace(/\D+/g, '').trim();
-    const lbl = $('discordWlLabelInput').value.trim().slice(0, 32);
-    if (!uid) return;
-    if (!discordWhitelist.some(x => x.id === uid)) {
-      discordWhitelist.push({ id: uid, label: lbl });
-      renderDiscordWhitelist();
-    }
-    $('discordWlIdInput').value = '';
-    $('discordWlLabelInput').value = '';
-  });
-  $('btnSaveDiscord').addEventListener('click', async () => {
-    const payload = {
-      enabled: $('chkDiscordEnabled').checked,
-      enable_tools: $('chkDiscordTools').checked,
-      owner_id: $('discordOwnerId').value.replace(/\D+/g, '').trim(),
-      whitelist: discordWhitelist,
-      context_messages: Math.max(0, Math.min(40, parseInt($('discordCtxMsgs').value || '15', 10) || 15)),
-      think_level: $('discordThinkLevel').value
-    };
-    const tok = $('discordBotToken').value.trim();
-    if (tok) payload.bot_token = tok;
-    try {
-      const r = await fetch('/api/discord/config', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const out = await r.json();
-      applyDiscordStatusUi(out.status);
-      $('discordBotToken').value = '';
-      if (out.has_token) {
-        $('discordBotToken').placeholder = `Saved (${out.token_masked})`;
-        $('discordTokenMeta').textContent = 'Saved';
-      }
-      setTimeout(async () => {
-        try {
-          const sr = await fetch('/api/discord/status');
-          applyDiscordStatusUi(await sr.json());
-        } catch (_) {}
-      }, 2000);
-    } catch (err) {
-      alert('Failed to save Discord config: ' + err.message);
-    }
-  });
-  refreshDiscordConfig();
+  // ---------------- DISCORD BOT POP-OUT WINDOW (delegated to discord.js) ----------------
+  window.FlintDiscord?.init(placeDiscordWindow);
+  const setDiscordOpen = open => window.FlintDiscord?.setOpen(open);
 
   btnThemes.addEventListener('click', e => {
     e.stopPropagation();
@@ -1100,289 +752,14 @@
     }
   });
 
-  // ---------------------------------------------------------------------------
-  // FLIP Shared-Element Lightbox + Click-to-Zoom & Drag-to-Pan
-  // ---------------------------------------------------------------------------
-  const lbEl = $('imageLightbox');
-  const lbImg = $('lightboxImg');
-  const lbCap = $('lightboxCaption');
-  let lbZoomPill = lbEl ? lbEl.querySelector('.lightbox-zoom-pill') : null;
-  if (lbEl && !lbZoomPill) {
-    lbZoomPill = document.createElement('div');
-    lbZoomPill.className = 'lightbox-zoom-pill';
-    lbEl.appendChild(lbZoomPill);
-  }
+  // ---------------- LIGHTBOX (delegated to lightbox.js) ----------------
+  const openLightbox = (src, caption = '', originEl = null) => window.FlintLightbox?.open(src, caption, originEl);
+  const closeLightbox = () => window.FlintLightbox?.close();
 
-  const lbState = {
-    open: false,
-    closing: false,
-    originEl: null,
-    scale: 1,
-    panX: 0,
-    panY: 0,
-    dragging: false,
-    moved: false,
-    startX: 0,
-    startY: 0,
-    startPanX: 0,
-    startPanY: 0,
-    closeTimer: null,
-  };
-
-  function _lbClampPan(px, py, sc) {
-    if (sc <= 1.01) return { x: 0, y: 0 };
-    const rect = lbImg.getBoundingClientRect();
-    const baseW = rect.width / (lbState.scale || 1);
-    const baseH = rect.height / (lbState.scale || 1);
-    const maxX = Math.max(0, (baseW * sc - window.innerWidth * 0.92) / 2);
-    const maxY = Math.max(0, (baseH * sc - window.innerHeight * 0.88) / 2);
-    return {
-      x: Math.max(-maxX, Math.min(maxX, px)),
-      y: Math.max(-maxY, Math.min(maxY, py)),
-    };
-  }
-
-  function _lbApplyTransform(animate = true) {
-    if (!lbImg) return;
-    lbImg.style.transition = animate
-      ? 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 220ms ease'
-      : 'none';
-    lbImg.style.transform = `translate3d(${lbState.panX}px, ${lbState.panY}px, 0) scale(${lbState.scale})`;
-    const isZoomed = lbState.scale > 1.02;
-    lbEl.classList.toggle('zoomed', isZoomed);
-    if (lbZoomPill) {
-      lbZoomPill.textContent = `${lbState.scale.toFixed(1)}× · Click to reset`;
-    }
-  }
-
-  function _lbResetOriginOpacity() {
-    if (lbState.originEl) {
-      lbState.originEl.style.opacity = '';
-      lbState.originEl = null;
-    }
-  }
-
-  function _lbValidOriginRect(el) {
-    if (!el || !el.isConnected) return null;
-    const r = el.getBoundingClientRect();
-    if (r.width < 8 || r.height < 8) return null;
-    if (r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth) return null;
-    return r;
-  }
-
-  function openLightbox(src, caption = '', originEl = null) {
-    if (!src || !lbEl || !lbImg) return;
-    if (lbState.closeTimer) {
-      clearTimeout(lbState.closeTimer);
-      lbState.closeTimer = null;
-    }
-    _lbResetOriginOpacity();
-
-    lbState.open = true;
-    lbState.closing = false;
-    lbState.scale = 1;
-    lbState.panX = 0;
-    lbState.panY = 0;
-    lbState.originEl = (originEl instanceof Element) ? originEl : null;
-
-    const fromRect = _lbValidOriginRect(lbState.originEl);
-    lbCap.textContent = caption || '';
-    lbEl.classList.remove('zoomed', 'dragging');
-    lbImg.style.transition = 'none';
-    lbImg.style.transform = 'translate3d(0, 0, 0) scale(1)';
-
-    const runFlipOpen = () => {
-      if (!lbState.open) return;
-      lbEl.classList.add('open');
-      lbEl.setAttribute('aria-hidden', 'false');
-
-      if (!fromRect) {
-        lbImg.style.transition = 'none';
-        lbImg.style.transform = 'translate3d(0, 0, 0) scale(0.92)';
-        void lbImg.offsetWidth;
-        lbImg.style.transition = 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1)';
-        lbImg.style.transform = 'translate3d(0, 0, 0) scale(1)';
-        return;
-      }
-
-      const toRect = lbImg.getBoundingClientRect();
-      if (toRect.width < 8 || toRect.height < 8) return;
-
-      const dx = (fromRect.left + fromRect.width / 2) - (toRect.left + toRect.width / 2);
-      const dy = (fromRect.top + fromRect.height / 2) - (toRect.top + toRect.height / 2);
-      const scaleStart = Math.max(0.08, Math.min(fromRect.width / toRect.width, fromRect.height / toRect.height));
-
-      if (lbState.originEl) lbState.originEl.style.opacity = '0';
-      lbImg.style.transition = 'none';
-      lbImg.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${scaleStart})`;
-      void lbImg.offsetWidth;
-      requestAnimationFrame(() => {
-        if (!lbState.open || lbState.closing) return;
-        lbImg.style.transition = 'transform 360ms cubic-bezier(0.22, 1, 0.36, 1)';
-        lbImg.style.transform = 'translate3d(0, 0, 0) scale(1)';
-      });
-    };
-
-    const alreadySame = lbImg.getAttribute('src') === src && lbImg.complete && lbImg.naturalWidth > 0;
-    if (alreadySame) {
-      runFlipOpen();
-    } else {
-      lbImg.onload = () => {
-        lbImg.onload = null;
-        runFlipOpen();
-      };
-      lbImg.src = src;
-      if (lbImg.complete && lbImg.naturalWidth > 0) {
-        lbImg.onload = null;
-        runFlipOpen();
-      }
-    }
-  }
-
-  function closeLightbox() {
-    if (!lbEl || !lbState.open || lbState.closing) return;
-    lbState.closing = true;
-    lbState.open = false;
-    lbEl.classList.remove('zoomed', 'dragging');
-
-    const finishClose = () => {
-      if (lbState.closeTimer) {
-        clearTimeout(lbState.closeTimer);
-        lbState.closeTimer = null;
-      }
-      lbState.closing = false;
-      lbState.scale = 1;
-      lbState.panX = 0;
-      lbState.panY = 0;
-      lbImg.style.transition = 'none';
-      lbImg.style.transform = '';
-      _lbResetOriginOpacity();
-    };
-
-    const destRect = _lbValidOriginRect(lbState.originEl);
-    if (destRect && lbImg) {
-      // Measure un-transformed natural lightbox box
-      const curRect = lbImg.getBoundingClientRect();
-      const baseW = curRect.width / (lbState.scale || 1);
-      const baseH = curRect.height / (lbState.scale || 1);
-      const baseCx = (curRect.left + curRect.width / 2) - lbState.panX;
-      const baseCy = (curRect.top + curRect.height / 2) - lbState.panY;
-
-      const dx = (destRect.left + destRect.width / 2) - baseCx;
-      const dy = (destRect.top + destRect.height / 2) - baseCy;
-      const scaleEnd = Math.max(0.08, Math.min(destRect.width / Math.max(1, baseW), destRect.height / Math.max(1, baseH)));
-
-      lbImg.style.transition = 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)';
-      lbImg.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${scaleEnd})`;
-    } else if (lbImg) {
-      lbImg.style.transition = 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)';
-      lbImg.style.transform = 'translate3d(0, 0, 0) scale(0.92)';
-    }
-
-    lbEl.classList.remove('open');
-    lbEl.setAttribute('aria-hidden', 'true');
-    lbState.closeTimer = setTimeout(finishClose, 300);
-  }
-
-  // Click-to-zoom (toward click point) + drag-to-pan when zoomed
-  if (lbImg) {
-    lbImg.addEventListener('pointerdown', e => {
-      if (!lbState.open || e.button !== 0) return;
-      e.stopPropagation();
-      lbState.dragging = true;
-      lbState.moved = false;
-      lbState.startX = e.clientX;
-      lbState.startY = e.clientY;
-      lbState.startPanX = lbState.panX;
-      lbState.startPanY = lbState.panY;
-      if (lbState.scale > 1.02) {
-        lbEl.classList.add('dragging');
-        lbImg.setPointerCapture?.(e.pointerId);
-      }
-    });
-
-    lbImg.addEventListener('pointermove', e => {
-      if (!lbState.dragging || !lbState.open) return;
-      const dx = e.clientX - lbState.startX;
-      const dy = e.clientY - lbState.startY;
-      if (Math.hypot(dx, dy) > 6) lbState.moved = true;
-      if (lbState.scale > 1.02 && lbState.moved) {
-        const clamped = _lbClampPan(lbState.startPanX + dx, lbState.startPanY + dy, lbState.scale);
-        lbState.panX = clamped.x;
-        lbState.panY = clamped.y;
-        _lbApplyTransform(false);
-      }
-    });
-
-    const endDrag = e => {
-      if (!lbState.dragging) return;
-      lbState.dragging = false;
-      lbEl.classList.remove('dragging');
-      try { lbImg.releasePointerCapture?.(e.pointerId); } catch (_) {}
-      if (!lbState.moved && lbState.open) {
-        // Pure click -> toggle zoom toward clicked spot!
-        if (lbState.scale <= 1.02) {
-          const rect = lbImg.getBoundingClientRect();
-          const cx = rect.left + rect.width / 2;
-          const cy = rect.top + rect.height / 2;
-          const targetScale = 2.25;
-          const rawPanX = (cx - e.clientX) * (targetScale - 1);
-          const rawPanY = (cy - e.clientY) * (targetScale - 1);
-          const clamped = _lbClampPan(rawPanX, rawPanY, targetScale);
-          lbState.scale = targetScale;
-          lbState.panX = clamped.x;
-          lbState.panY = clamped.y;
-          _lbApplyTransform(true);
-        } else {
-          lbState.scale = 1;
-          lbState.panX = 0;
-          lbState.panY = 0;
-          _lbApplyTransform(true);
-        }
-      }
-    };
-    lbImg.addEventListener('pointerup', endDrag);
-    lbImg.addEventListener('pointercancel', endDrag);
-  }
-
-  // Wheel zoom (1x -> 4x)
-  lbEl?.addEventListener('wheel', e => {
-    if (!lbState.open) return;
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.18 : 0.85;
-    const nextScale = Math.max(1, Math.min(4, lbState.scale * factor));
-    if (nextScale <= 1.02) {
-      lbState.scale = 1;
-      lbState.panX = 0;
-      lbState.panY = 0;
-    } else {
-      const rect = lbImg.getBoundingClientRect();
-      const baseCx = (rect.left + rect.width / 2) - lbState.panX;
-      const baseCy = (rect.top + rect.height / 2) - lbState.panY;
-      const ratio = nextScale / lbState.scale;
-      const rawX = lbState.panX * ratio + (baseCx - e.clientX) * (ratio - 1);
-      const rawY = lbState.panY * ratio + (baseCy - e.clientY) * (ratio - 1);
-      const clamped = _lbClampPan(rawX, rawY, nextScale);
-      lbState.scale = nextScale;
-      lbState.panX = clamped.x;
-      lbState.panY = clamped.y;
-    }
-    _lbApplyTransform(false);
-  }, { passive: false });
-
-  $('btnCloseLightbox').addEventListener('click', closeLightbox);
-  lbEl.addEventListener('click', e => {
-    if (e.target === lbEl || e.target.classList.contains('lightbox-frame')) closeLightbox();
-  });
   thread.addEventListener('click', e => {
     const img = e.target.closest('.prose img');
     if (img && img.src) {
       openLightbox(img.src, img.alt || '', img);
-    }
-  });
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && lbState.open) {
-      closeLightbox();
     }
   });
 

@@ -1,0 +1,270 @@
+/* ==========================================================================
+   1. Theme CSS Custom Properties (Default: Editorial + Warm Paper + 15px)
+   ========================================================================== */
+:root {
+  --bg: #0b101b;
+  --bg-fade: rgba(11, 16, 27, 0);
+  --bg-dock-veil: rgba(11, 16, 27, 0.48);
+  --topbar-bg: transparent;
+  --ambient-glow-a: rgba(255, 85, 0, 0.065);
+  --ambient-glow-b: rgba(255, 85, 0, 0.035);
+  --ambient-glow-c: rgba(255, 85, 0, 0.014);
+  --ambient-glow-zero: rgba(255, 85, 0, 0);
+
+  --glass-surface: rgba(255, 255, 255, 0.52);
+  --glass-elevated: rgba(255, 255, 255, 0.64);
+  --glass-composer: rgba(255, 255, 255, 0.56);
+  --glass-window: rgba(255, 255, 255, 0.54);
+  --glass-popover: rgba(255, 255, 255, 0.52);
+  --glass-dock: rgba(255, 255, 255, 0.52);
+  --glass-card: rgba(15, 20, 30, 0.04);
+  --glass-card-border: transparent;
+  --glass-pill: rgba(15, 20, 30, 0.055);
+  --glass-pill-hover: rgba(15, 20, 30, 0.095);
+  --glass-active: rgba(15d, 20, 30, 0.12);
+  --glass-active-border: transparent;
+  --glass-well: rgba(15, 20, 30, 0.06);
+  --glass-track: rgba(15, 20, 30, 0.12);
+  --glass-thumb: #ffffff;
+  --scrollbar-thumb: rgba(15, 20, 30, 0.16);
+  --scrollbar-thumb-hover: rgba(15, 20, 30, 0.28);
+  --glass-blur: blur(24px);
+
+  --bg-elevated: rgba(255, 255, 255, 0.64);
+  --bg-panel: rgba(255, 255, 255, 0.68);
+  --bg-titlebar: transparent;
+  --bg-hover: rgba(15, 20, 30, 0.055);
+  --bg-code: rgba(255, 255, 255, 0.54);
+  --bg-code-hdr: rgba(15, 20, 30, 0.04);
+
+  --border: transparent;
+  --border-strong: transparent;
+  --border-focus: transparent;
+  --think-border: rgba(15, 20, 30, 0.18);
+
+  --text: #1a1c22;
+  --text-strong: #090a0d;
+  --text-soft: #525866;
+  --text-muted: #788090;
+  --text-code: #1f2430;
+
+  --send-bg: rgba(255, 85, 0, 0.16);
+  --send-bg-hover: rgba(255, 85, 0, 0.24);
+  --send-fg: #cf4500;
+
+  --hl-keyword: #cf222e;
+  --hl-string: #0a3069;
+  --hl-number: #0550ae;
+  --hl-comment: #6e7781;
+  --hl-title: #8250df;
+  --hl-built_in: #953800;
+  --hl-attr: #116329;
+
+  --accent: #ff5500;
+  --accent-ink: #cf4500;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(255, 85, 0, 0.12);
+  --accent-border: rgba(255, 85, 0, 0.35);
+
+  --font-sans: 'Flint Google Sans Text', 'Flint Google Sans', 'Flint Noto Sans', 'Noto Sans', sans-serif;
+  --ui-sans: 'Flint Google Sans', 'Flint Google Sans Text', 'Flint Noto Sans', 'Noto Sans', sans-serif;
+  --mono: 'Flint Google Sans Mono', 'Flint Noto Sans Mono', 'Noto Sans Mono', monospace;
+  --font-size-base: 15px;
+  --chat-width: 740px;
+
+  --shadow-pill: 0 4px 16px rgba(15, 20, 30, 0.06);
+  --shadow-composer: 0 10px 32px rgba(15, 20, 30, 0.08);
+  --shadow-popover: 0 14px 36px rgba(15, 20, 30, 0.12);
+  --shadow-window: 0 20px 54px rgba(15, 20, 30, 0.14);
+  --backdrop-bg: rgba(15, 18, 25, 0.28);
+}
+
+/* ==========================================================================
+   2. Base Reset & Layout
+   ========================================================================== */
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-base);
+  line-height: 1.6;
+  letter-spacing: 0.004em;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}
+
+/* Soft ambient backdrop glows */
+.bg-effect-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.bg-glow-canvas,
+.bg-anim-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.bg-anim-canvas {
+  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.app {
+  position: relative;
+  z-index: 1;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Top Bar */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: 74px;
+  padding: 0 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: none;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+.wordmark,
+.topbar-actions {
+  pointer-events: auto;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: none;
+  box-shadow: none;
+  font-family: var(--ui-sans);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text-strong);
+  user-select: none;
+}
+
+.topbar-actions {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 7px;
+  border: none;
+  border-radius: 16px;
+  background: var(--glass-dock);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--shadow-pill);
+}
+
+.top-pill-btn {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  color: var(--text-soft);
+  font-family: var(--ui-sans);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.015em;
+  padding: 8px 16px;
+  border-radius: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background 160ms ease, color 160ms ease;
+}
+
+.top-pill-btn:hover {
+  border: none;
+  color: var(--text-strong);
+  background: var(--glass-active);
+  box-shadow: none;
+}
+
+.top-pill-btn:active {
+  transform: scale(0.97);
+}
+
+.top-pill-btn.active {
+  border: none;
+  color: var(--text-strong);
+  background: var(--glass-active);
+  box-shadow: none;
+}
+
+/* Main Stage */
+.main-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: var(--chat-width, 740px);
+  margin: 0 auto;
+  padding: 0 18px;
+  transition: max-width 160ms ease;
+}
+
+.main-stage.is-empty {
+  justify-content: center;
+  padding-bottom: 10vh;
+}
+
