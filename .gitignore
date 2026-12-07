@@ -1,0 +1,32 @@
+# User data, secrets, tokens, chats, uploads, and generated media
+User Files/
+
+# Model weights (multi-GB GGUF / safetensors)
+models/
+*.gguf
+*.safetensors
+*.bin
+
+# Compiled binaries & shared libraries
+flint_qwen35
+image_engine/qwen21_enc_daemon
+image_engine/libqwen21_dit_cuda.so
+*.so
+*.o
+*.out
+
+# Python & caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Logs, sockets, temp & profiling artifacts
+*.log
+*.sock
+*.nsys-rep
+*.sqlite
+*.tmp
+.DS_Store
+Thumbs.db

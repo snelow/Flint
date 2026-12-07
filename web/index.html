@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Flint</title>
+  <link rel="stylesheet" href="/css/vendor/fonts/fonts.css" />
+  <link rel="stylesheet" href="/css/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/polish.css" />
+  <script src="/js/themes.js"></script>
+</head>
+<body>
+  <!-- Reserved layer for future background animations -->
+  <div class="bg-effect-layer" id="bgEffectLayer" aria-hidden="true"></div>
+
+  <div class="app">
+    <!-- MINIMAL TOP BAR -->
+    <header class="topbar">
+      <div class="wordmark">Flint</div>
+
+      <div class="topbar-actions">
+        <button type="button" class="top-pill-btn" id="btnHistory" title="Conversation History (Ctrl+H)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+            <path d="M3 3v5h5"/>
+            <path d="M12 7v5l3 2"/>
+          </svg>
+          <span class="btn-label-hide-xs">History</span>
+        </button>
+
+        <button type="button" class="top-pill-btn" id="btnLibrary" title="Media Library (Generated &amp; Uploads)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="9" rx="2"/>
+            <rect x="14" y="3" width="7" height="5" rx="2"/>
+            <rect x="14" y="12" width="7" height="9" rx="2"/>
+            <rect x="3" y="16" width="7" height="5" rx="2"/>
+          </svg>
+          <span class="btn-label-hide-xs">Library</span>
+        </button>
+
+        <button type="button" class="top-pill-btn" id="btnThemes" title="Appearance &amp; Theme">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/>
+            <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/>
+            <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>
+            <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/>
+            <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>
+          </svg>
+          <span class="btn-label-hide-xs">Themes</span>
+        </button>
+
+        <button type="button" class="top-pill-btn" id="btnSettings" title="Preferences &amp; System Prompt">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="4" y1="21" x2="4" y2="14"/>
+            <line x1="4" y1="10" x2="4" y2="3"/>
+            <line x1="12" y1="21" x2="12" y2="12"/>
+            <line x1="12" y1="8" x2="12" y2="3"/>
+            <line x1="20" y1="21" x2="20" y2="16"/>
+            <line x1="20" y1="12" x2="20" y2="3"/>
+            <line x1="2" y1="14" x2="6" y2="14"/>
+            <line x1="10" y1="8" x2="14" y2="8"/>
+            <line x1="18" y1="16" x2="22" y2="16"/>
+          </svg>
+          <span class="btn-label-hide-xs">Settings</span>
+        </button>
+
+        <button type="button" class="top-pill-btn" id="btnNewChat" title="Start a fresh conversation">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+          <span>New Chat</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN CONVERSATION STAGE -->
+    <main class="main-stage is-empty" id="mainStage">
+      <div class="empty-hero" id="emptyHero">
+        <div class="hero-clock" id="heroClock" aria-live="off">
+          <span class="hero-clock-hm" id="heroClockHm">12:00</span><span class="hero-clock-sec" id="heroClockSec">:00</span><span class="hero-clock-ampm" id="heroClockAmPm">AM</span>
+        </div>
+        <div class="hero-date" id="heroDate"></div>
+      </div>
+
+      <div class="thread" id="thread"></div>
+
+      <!-- ADAPTIVE PROMPT BOX -->
+      <div class="composer-dock">
+        <div class="term-approval-bar" id="termApprovalBar" style="display:none;">
+          <div class="term-approval-head">
+            <span class="term-approval-title" id="termApprovalTitle">Give permission to execute?</span>
+            <span class="term-approval-cwd" id="termApprovalCwd"></span>
+          </div>
+          <pre class="term-approval-cmd" id="termApprovalCmd"></pre>
+          <div class="term-approval-actions">
+            <input type="text" class="term-feedback-input" id="termApprovalFeedback" placeholder="Or tell Flint what to run instead..." autocomplete="off" />
+            <button type="button" class="term-btn reply" id="btnTermReply">Tell Flint</button>
+            <button type="button" class="term-btn deny" id="btnTermDeny">Deny</button>
+            <button type="button" class="term-btn allow" id="btnTermAllow">Allow &amp; Run</button>
+          </div>
+        </div>
+        <div class="composer-box" id="composerBox">
+
+          <!-- Thinking effort popover -->
+          <div class="think-popover" id="thinkPopover">
+            <div class="pop-title">Thinking Effort</div>
+            <button type="button" class="pop-opt" data-level="off">
+              <span>Off</span><span class="pop-sub">Fastest</span>
+            </button>
+            <button type="button" class="pop-opt" data-level="low">
+              <span>Low</span><span class="pop-sub">Quick check</span>
+            </button>
+            <button type="button" class="pop-opt selected" data-level="medium">
+              <span>Med</span><span class="pop-sub">Balanced</span>
+            </button>
+            <button type="button" class="pop-opt" data-level="high">
+              <span>High</span><span class="pop-sub">Deep trace</span>
+            </button>
+          </div>
+
+          <!-- Optional image preview chips -->
+          <div class="attach-row" id="attachRow"></div>
+
+          <div class="composer-row">
+            <button type="button" class="icon-btn" id="btnPlus" title="Attach image">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M12 5v14M5 12h14"/>
+              </svg>
+            </button>
+            <input type="file" id="fileInput" accept="image/*" multiple style="display:none" />
+
+            <textarea id="promptInput" rows="1" placeholder="Ask anything..."></textarea>
+
+            <div class="right-controls">
+              <button type="button" class="think-icon-btn active" id="btnThinkEffort" title="Adjust how hard Flint thinks">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-5.04"/>
+                  <path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-5.04"/>
+                </svg>
+                <span id="thinkBadge">Med</span>
+              </button>
+
+              <button type="button" class="send-btn" id="btnSend" title="Send message" disabled>
+                <svg id="sendIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 19V5M5 12l7-7 7 7"/>
+                </svg>
+                <svg id="stopIcon" style="display:none" width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                  <rect x="4" y="4" width="16" height="16" rx="2"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- MOBILE / FLOATING WINDOW BACKDROP -->
+  <div class="window-backdrop" id="windowBackdrop" aria-hidden="true"></div>
+
+  <!-- APPEARANCE WINDOW (THEMES) -->
+  <div class="window-dialog" id="themesDialog" role="dialog" aria-label="Appearance">
+    <div class="window-titlebar">
+      <div class="window-title-wrap">
+        <svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
+          <circle cx="2" cy="2" r="1.2"/><circle cx="7" cy="2" r="1.2"/>
+          <circle cx="2" cy="7" r="1.2"/><circle cx="7" cy="7" r="1.2"/>
+          <circle cx="2" cy="12" r="1.2"/><circle cx="7" cy="12" r="1.2"/>
+        </svg>
+        <span class="window-title">Appearance</span>
+      </div>
+      <button type="button" class="window-close" id="btnCloseThemes" title="Close">&times;</button>
+    </div>
+
+    <div class="window-body">
+      <div class="win-row">
+        <div class="win-row-hdr">
+          <span class="win-label">Quick Presets</span>
+        </div>
+        <div class="preset-row" id="themePresetGrid"></div>
+      </div>
+
+      <div class="win-row">
+        <div class="win-row-hdr">
+          <span class="win-label">Font Size</span>
+          <span class="win-meta" id="themeFontSizeLabel">15px (Default)</span>
+        </div>
+        <div class="slider-row">
+          <input type="range" id="themeFontSize" min="15" max="21" step="1" value="15" />
+        </div>
+      </div>
+
+      <div class="win-row">
+        <div class="win-row-hdr">
+          <span class="win-label">Chat Width</span>
+          <span class="win-meta" id="themeChatWidthLabel">740px (Default)</span>
+        </div>
+        <div class="slider-row">
+          <input type="range" id="themeChatWidth" min="600" max="1200" step="20" value="740" />
+        </div>
+      </div>
+
+      <div class="win-row">
+        <div class="win-row-hdr">
+          <span class="win-label">Message Density</span>
+          <div class="seg-group seg-compact" id="themeDensityGrid"></div>
+        </div>
+      </div>
+
+      <div class="win-row">
+        <div class="win-row-hdr">
+          <span class="win-label">Surface</span>
+          <label class="color-well" title="Pick custom surface color">
+            <span class="win-meta" id="themeBgHex">#000000</span>
+            <input type="color" id="customBgInput" value="#000000" />
+          </label>
+        </div>
+        <div class="surface-grid" id="themeBgGrid"></div>
+      </div>
+
+      <div class="win-row">
+        <div class="win-row-hdr">
+          <span class="win-label">Accent</span>
+          <span class="win-meta" id="themeAccentHex">#FFFFFF</span>
+        </div>
+        <div class="ink-row" id="themeAccentGrid"></div>
+      </div>
+
+      <div class="win-row">
+        <div class="win-row-hdr">
+          <span class="win-label">Background Animation</span>
+        </div>
+        <div class="anim-grid" id="themeBgAnimGrid"></div>
+      </div>
+    </div>
+
+    <div class="window-footer">
+      <button type="button" class="win-link-btn" id="btnResetTheme">Reset to default</button>
+      <div class="footer-right">
+        <button type="button" class="win-btn-primary" id="btnDoneThemes">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PREFERENCES WINDOW (SETTINGS) -->
+  <div class="window-dialog window-wide" id="settingsDialog" role="dialog" aria-label="Preferences">
+    <div class="window-titlebar">
+      <div class="window-title-wrap">
+        <svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
+          <circle cx="2" cy="2" r="1.2"/><circle cx="7" cy="2" r="1.2"/>
+          <circle cx="2" cy="7" r="1.2"/><circle cx="7" cy="7" r="1.2"/>
+          <circle cx="2" cy="12" r="1.2"/><circle cx="7" cy="12" r="1.2"/>
+        </svg>
+        <span class="window-title">Preferences</span>
+      </div>
+      <button type="button" class="window-close" id="btnCloseSettings" title="Close">&times;</button>
+    </div>
+
+    <div class="win-tabs" id="settingsTabs" role="tablist">
+      <button type="button" class="win-tab active" data-tab="general" role="tab" aria-selected="true">General</button>
+      <button type="button" class="win-tab" data-tab="integrations" role="tab" aria-selected="false">Integrations</button>
+      <button type="button" class="win-tab" data-tab="storage" role="tab" aria-selected="false">Storage</button>
+    </div>
+
+    <div class="window-body">
+      <div class="win-tab-pane active" data-pane="general">
+      <div class="win-row">
+        <div class="win-row-hdr">
+          <span class="win-label">Personality &amp; Style</span>
+          <div class="win-actions-inline">
+            <button type="button" class="win-link-btn" id="btnPresetTech">Load technical preset</button>
+            <button type="button" class="win-link-btn" id="btnClearSystemPrompt">Clear</button>
+          </div>
+        </div>
+        <textarea
+          class="win-textarea"
+          id="settingSystemPrompt"
+          placeholder="Define personality, tone, response style, or custom behavior..."
+        ></textarea>
+        <div class="win-hint">
+          Applied on turn 1 after Core Directives inside the native system turn.
+        </div>
+
+        <button type="button" class="core-toggle-btn" id="btnToggleCorePrompt" aria-expanded="false">
+          <span>Core Directives</span>
+          <span class="core-toggle-meta" id="coreToggleMeta">View-only &middot; Show</span>
+        </button>
+
+        <div class="core-prompt-panel" id="corePromptPanel">
+          <textarea
+            class="win-textarea core-textarea"
+            id="settingCorePrompt"
+            readonly
+          ></textarea>
+        </div>
+      </div>
+
+      <div class="win-row">
+        <div class="win-row-hdr">
+          <span class="win-label">Max Output Tokens</span>
+          <span class="win-meta" id="settingMaxTokensVal">2048</span>
+        </div>
+        <div class="slider-row">
+          <input type="range" id="settingMaxTokens" min="512" max="4096" step="256" value="2048" />
+        </div>
+        <div class="win-hint">
+          Engine KV window: <strong>50,000</strong> tokens (TQ4 Hadamard) &middot; Per-reply cap up to 4,096.
+        </div>
+      </div>
+
+      <div class="win-row">
+        <div class="win-row-hdr">
+          <span class="win-label">Temperature</span>
+          <div class="seg-group seg-compact">
+            <button type="button" class="seg-btn selected" id="tempModeAuto">Auto</button>
+            <button type="button" class="seg-btn" id="tempModeCustom">Fixed</button>
+          </div>
+        </div>
+        <div class="slider-row" id="customTempRow" style="display:none;">
+          <input type="range" id="settingTemp" min="0" max="1.2" step="0.05" value="0.3" />
+          <span class="win-meta" id="settingTempVal">0.30</span>
+        </div>
+        <div class="win-hint">
+          Auto tunes temperature by thinking effort (Off 0.6 &rarr; High 0.2).
+        </div>
+      </div>
+      </div>
+
+      <div class="win-tab-pane" data-pane="integrations">
+      <div class="win-row">
+        <div class="win-row-hdr">
+          <span class="win-label">Tools &amp; Web Access</span>
+          <span class="win-meta" id="toolsSummaryMeta">Loading...</span>
+        </div>
+        <div class="tools-entry-row">
+          <button type="button" class="core-toggle-btn" id="btnOpenToolsWindow">
+            <span>Manage Tools &amp; API Keys</span>
+            <span class="core-toggle-meta">Open Window &nearr;</span>
+          </button>
+        </div>
+        <div class="win-hint">
+          Web search, page reader, local image gen/edit, Python sandbox, and terminal access.
+        </div>
+      </div>
+
+      <div class="win-row">
+        <div class="win-row-hdr">
+          <span class="win-label">Discord Bot</span>
+          <span class="win-meta" id="discordSummaryMeta">Offline</span>
+        </div>
+        <div class="tools-entry-row">
+          <button type="button" class="core-toggle-btn" id="btnOpenDiscordWindow">
+            <span>Manage Discord Bot &amp; Whitelist</span>
+            <span class="core-toggle-meta">Open Window &nearr;</span>
+          </button>
+        </div>
+        <div class="win-hint">
+          Connect Flint to Discord (strict whitelist-only, owner-aware, with channel history).
+        </div>
+      </div>
+      </div>
+
+      <div class="win-tab-pane" data-pane="storage">
+      <div class="win-row">
+        <div class="win-row-hdr">
+          <span class="win-label">User Files Overview</span>
+          <span class="win-meta" id="storageTotalMeta">Loading...</span>
+        </div>
+        <div class="storage-grid" id="storageGrid">
+          <div class="storage-card"><span class="storage-name">Conversations</span><span class="storage-val" id="stChats">—</span></div>
+          <div class="storage-card"><span class="storage-name">Web Uploads</span><span class="storage-val" id="stWeb">—</span></div>
+          <div class="storage-card"><span class="storage-name">Discord Uploads</span><span class="storage-val" id="stDiscord">—</span></div>
+          <div class="storage-card"><span class="storage-name">Generated Images</span><span class="storage-val" id="stGenImg">—</span></div>
+          <div class="storage-card"><span class="storage-name">Python Plots</span><span class="storage-val" id="stPlots">—</span></div>
+        </div>
+        <div class="storage-actions">
+          <button type="button" class="win-btn" id="btnCleanOrphans">Clean Unused Media</button>
+          <button type="button" class="win-btn" id="btnCleanPlots">Clear Plots</button>
+        </div>
+        <div class="win-hint" id="storageStatusHint">
+          Clean Unused Media safely removes uploads/generated images not referenced by any saved chat.
+        </div>
+      </div>
+      </div>
+    </div>
+
+    <div class="window-footer">
+      <button type="button" class="win-btn" id="btnCancelSettings">Cancel</button>
+      <div class="footer-right">
+        <button type="button" class="win-btn" id="btnSaveAndNewChat" style="display:none">Save &amp; New Chat</button>
+        <button type="button" class="win-btn-primary" id="btnSaveSettings">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLOATING TOOLS WINDOW -->
+  <div class="window-dialog tools-window" id="toolsDialog" role="dialog" aria-label="Tools &amp; Web Access">
+    <div class="window-titlebar" data-drag-handle>
+      <div class="window-title-wrap">
+        <svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
+          <circle cx="2" cy="2" r="1.2"/><circle cx="7" cy="2" r="1.2"/>
+          <circle cx="2" cy="7" r="1.2"/><circle cx="7" cy="7" r="1.2"/>
+          <circle cx="2" cy="12" r="1.2"/><circle cx="7" cy="12" r="1.2"/>
+        </svg>
+        <span class="window-title">Tools &amp; Web Access</span>
+      </div>
+      <button type="button" class="window-close" id="btnCloseTools" title="Close (Esc)">&times;</button>
+    </div>
+
+    <div class="window-body">
+      <div class="tools-net-bar">
+        <span class="win-label">Internet Connectivity</span>
+        <span class="net-badge" id="toolsNetBadge">Checking...</span>
+      </div>
+
+      <div class="tools-list">
+        <label class="tool-card" for="chkToolWebSearch">
+          <div class="tool-card-info">
+            <div class="tool-card-title">web_search</div>
+            <div class="tool-card-desc">Search the live web for up-to-date facts, news, and docs.</div>
+          </div>
+          <input type="checkbox" class="tool-switch" id="chkToolWebSearch" checked />
+        </label>
+
+        <label class="tool-card" for="chkToolWebFetch">
+          <div class="tool-card-info">
+            <div class="tool-card-title">web_fetch</div>
+            <div class="tool-card-desc">Read full text from a URL when search snippets aren't enough.</div>
+          </div>
+          <input type="checkbox" class="tool-switch" id="chkToolWebFetch" checked />
+        </label>
+
+        <label class="tool-card" for="chkToolAskWebModel">
+          <div class="tool-card-info">
+            <div class="tool-card-title">ask_web_model</div>
+            <div class="tool-card-desc">Query an external cloud API model only when local verification fails.</div>
+          </div>
+          <input type="checkbox" class="tool-switch" id="chkToolAskWebModel" />
+        </label>
+
+        <label class="tool-card" for="chkToolGenImage">
+          <div class="tool-card-info">
+            <div class="tool-card-title">generate_image</div>
+            <div class="tool-card-desc">Generate images locally with Qwen-Image-2.1-Turbo (auto VRAM swap).</div>
+          </div>
+          <input type="checkbox" class="tool-switch" id="chkToolGenImage" checked />
+        </label>
+
+        <label class="tool-card" for="chkToolEditImage">
+          <div class="tool-card-info">
+            <div class="tool-card-title">edit_image</div>
+            <div class="tool-card-desc">Edit attached images locally with Qwen-Image-2.1-Turbo (auto VRAM swap).</div>
+          </div>
+          <input type="checkbox" class="tool-switch" id="chkToolEditImage" checked />
+        </label>
+
+        <label class="tool-card" for="chkToolRunPython">
+          <div class="tool-card-info">
+            <div class="tool-card-title">run_python</div>
+            <div class="tool-card-desc">Run Python in an offline sandbox (math, numpy, headless matplotlib plots; no disk/net).</div>
+          </div>
+          <input type="checkbox" class="tool-switch" id="chkToolRunPython" checked />
+        </label>
+
+        <label class="tool-card" for="chkToolRunTerminal">
+          <div class="tool-card-info">
+            <div class="tool-card-title">run_terminal</div>
+            <div class="tool-card-desc">Run host bash commands (WebUI &amp; Discord Owner only; asks permission before executing, up to 180s).</div>
+          </div>
+          <input type="checkbox" class="tool-switch" id="chkToolRunTerminal" checked />
+        </label>
+      </div>
+
+      <div class="win-row">
+        <div class="win-row-hdr">
+          <span class="win-label">Search Provider</span>
+        </div>
+        <select class="win-select" id="toolSearchProvider">
+          <option value="duckduckgo">DuckDuckGo (Free &middot; No API key)</option>
+          <option value="serper">Serper.dev (Google SERP API)</option>
+          <option value="brave">Brave Search API</option>
+          <option value="tavily">Tavily AI Search</option>
+        </select>
+        <div class="tool-sub-field" id="toolSearchKeyRow" style="display:none;">
+          <input type="password" class="win-input" id="toolSearchApiKey" placeholder="Search API Key..." autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="win-row">
+        <div class="win-row-hdr">
+          <span class="win-label">Cloud Web Model (ask_web_model)</span>
+          <span class="agy-badge-pill" id="toolAgyGuardBadge" style="display:none;">Approval Gated</span>
+        </div>
+        <div class="tool-grid-2">
+          <select class="win-select" id="toolWebModelProvider">
+            <option value="gemini">Google Gemini API</option>
+            <option value="openai">OpenAI-Compatible</option>
+            <option value="agy">Antigravity (agy · No API key)</option>
+          </select>
+          <input type="text" class="win-input" id="toolWebModelName" placeholder="gemini-2.5-flash" />
+          <select class="win-select" id="toolAgyModelSelect" style="display:none;">
+            <option value="">Default AGY Model (Auto)</option>
+          </select>
+        </div>
+        <div class="agy-effort-row" id="toolAgyEffortRow" style="display:none;">
+          <span class="agy-effort-lbl">Reasoning Effort</span>
+          <div class="agy-effort-pills" id="toolAgyEffortPills" role="group" aria-label="Antigravity Reasoning Effort">
+            <button type="button" class="agy-eff-btn active" data-effort="low">Low</button>
+            <button type="button" class="agy-eff-btn" data-effort="medium">Med</button>
+            <button type="button" class="agy-eff-btn" data-effort="high">High</button>
+          </div>
+        </div>
+        <div class="agy-quota-panel" id="toolAgyQuotaPanel" style="display:none;">
+          <div class="agy-quota-hdr">
+            <div class="agy-quota-title-wrap">
+              <span class="agy-quota-dot" id="agyQuotaDot"></span>
+              <span class="agy-quota-title">Antigravity Quota</span>
+              <span class="agy-quota-meta" id="agyQuotaMeta"></span>
+            </div>
+            <button type="button" class="agy-refresh-btn" id="btnRefreshAgyQuota" title="Refresh AGY quota & models">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+              <span>Refresh</span>
+            </button>
+          </div>
+          <div class="agy-quota-grid" id="agyQuotaGrid">
+            <div class="agy-quota-loading">Loading quota…</div>
+          </div>
+        </div>
+        <div class="tool-sub-field" id="toolWebModelBaseRow" style="display:none;">
+          <input type="text" class="win-input" id="toolWebModelBaseUrl" placeholder="Base URL (e.g. https://api.openai.com/v1)" />
+        </div>
+        <div class="tool-sub-field" id="toolWebModelKeyRow">
+          <input type="password" class="win-input" id="toolWebModelApiKey" placeholder="Cloud Model API Key..." autocomplete="off" />
+        </div>
+      </div>
+    </div>
+
+    <div class="window-footer">
+      <button type="button" class="win-btn" id="btnCancelTools">Cancel</button>
+      <div class="footer-right">
+        <button type="button" class="win-btn-primary" id="btnSaveTools">Save Tools</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLOATING DISCORD BOT WINDOW -->
+  <div class="window-dialog tools-window" id="discordDialog" role="dialog" aria-label="Discord Bot">
+    <div class="window-titlebar" data-drag-handle>
+      <div class="window-title-wrap">
+        <svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
+          <circle cx="2" cy="2" r="1.2"/><circle cx="7" cy="2" r="1.2"/>
+          <circle cx="2" cy="7" r="1.2"/><circle cx="7" cy="7" r="1.2"/>
+          <circle cx="2" cy="12" r="1.2"/><circle cx="7" cy="12" r="1.2"/>
+        </svg>
+        <span class="window-title">Discord Bot</span>
+      </div>
+      <button type="button" class="window-close" id="btnCloseDiscord" title="Close (Esc)">&times;</button>
+    </div>
+
+    <div class="window-body">
+      <div class="tools-net-bar">
+        <span class="win-label">Bot Connection</span>
+        <span class="net-badge" id="discordStatusBadge">Offline</span>
+      </div>
+
+      <div class="tools-list">
+        <label class="tool-card" for="chkDiscordEnabled">
+          <div class="tool-card-info">
+            <div class="tool-card-title">Enable Discord Bot</div>
+            <div class="tool-card-desc">Run local discord.py bridge (0 MiB VRAM, whitelist-only).</div>
+          </div>
+          <input type="checkbox" class="tool-switch" id="chkDiscordEnabled" />
+        </label>
+
+        <label class="tool-card" for="chkDiscordTools">
+          <div class="tool-card-info">
+            <div class="tool-card-title">Allow Tools on Discord</div>
+            <div class="tool-card-desc">Let authorized Discord users trigger web search &amp; image gen/edit.</div>
+          </div>
+          <input type="checkbox" class="tool-switch" id="chkDiscordTools" checked />
+        </label>
+      </div>
+
+      <div class="win-row">
+        <div class="win-row-hdr">
+          <span class="win-label">Bot Token</span>
+          <span class="win-meta" id="discordTokenMeta">Not set</span>
+        </div>
+        <input type="password" class="win-input" id="discordBotToken" placeholder="Paste Discord Bot Token..." autocomplete="off" />
+        <div class="win-hint">
+          Stored locally in <code>User Files/config/discord_config.json</code>. Enable <strong>Message Content Intent</strong> in Discord Developer Portal.
+        </div>
+      </div>
+
+      <div class="win-row">
+        <div class="win-row-hdr">
+          <span class="win-label">Main Owner User ID</span>
+          <span class="win-meta">Always authorized</span>
+        </div>
+        <input type="text" class="win-input" id="discordOwnerId" placeholder="e.g. 123456789012345678" autocomplete="off" />
+        <div class="win-hint">
+          Grants owner-only privileges on Discord (such as approving <code>run_terminal</code> commands).
+        </div>
+      </div>
+
+      <div class="win-row">
+        <div class="win-row-hdr">
+          <span class="win-label">Whitelisted Users</span>
+          <span class="win-meta" id="discordWlCount">0 users</span>
+        </div>
+        <div class="discord-wl-add">
+          <input type="text" class="win-input" id="discordWlIdInput" placeholder="User ID..." autocomplete="off" />
+          <input type="text" class="win-input" id="discordWlLabelInput" placeholder="Label (optional)" autocomplete="off" />
+          <button type="button" class="win-btn" id="btnAddDiscordWl">Add</button>
+        </div>
+        <div class="discord-wl-list" id="discordWlList"></div>
+        <div class="win-hint">
+          Strict whitelist-only: everyone not listed (except Main Owner) is ignored.
+        </div>
+      </div>
+
+      <div class="win-row">
+        <div class="win-row-hdr">
+          <span class="win-label">Channel Context &amp; Effort</span>
+        </div>
+        <div class="tool-grid-2">
+          <input type="number" class="win-input" id="discordCtxMsgs" min="0" max="40" value="15" title="Previous channel messages included as context" />
+          <select class="win-select" id="discordThinkLevel">
+            <option value="off">Think: Off (Fast)</option>
+            <option value="low" selected>Think: Low</option>
+            <option value="medium">Think: Medium</option>
+            <option value="high">Think: High</option>
+          </select>
+        </div>
+        <div class="win-hint">
+          Includes up to N recent messages from the Discord channel as context when pinged or replied to.
+        </div>
+      </div>
+    </div>
+
+    <div class="window-footer">
+      <button type="button" class="win-btn" id="btnCancelDiscord">Cancel</button>
+      <div class="footer-right">
+        <button type="button" class="win-btn-primary" id="btnSaveDiscord">Save &amp; Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BORDERLESS BLUR CONVERSATION HISTORY DRAWER -->
+  <div class="history-backdrop" id="historyBackdrop"></div>
+  <aside class="history-drawer" id="historyDrawer" role="dialog" aria-label="Conversation History" aria-hidden="true">
+    <div class="history-hdr">
+      <div class="history-hdr-left">
+        <span class="history-title">History</span>
+        <span class="history-count" id="historyCount"></span>
+      </div>
+      <button type="button" class="window-close" id="btnCloseHistory" title="Close (Esc)">&times;</button>
+    </div>
+    <div class="history-search-wrap">
+      <svg class="history-search-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+      </svg>
+      <input type="text" class="history-search" id="historySearch" placeholder="Search conversations..." autocomplete="off" />
+    </div>
+    <div class="history-list" id="historyList"></div>
+  </aside>
+
+  <!-- DRAG & DROP IMAGE OVERLAY -->
+  <div class="drop-overlay" id="dropOverlay" aria-hidden="true">
+    <div class="drop-overlay-card">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="18" height="18" rx="3" ry="3"/>
+        <circle cx="8.5" cy="8.5" r="1.5"/>
+        <polyline points="21 15 16 10 5 21"/>
+      </svg>
+      <div class="drop-overlay-title">Drop image to attach</div>
+      <div class="drop-overlay-sub">Full-resolution upload · Vision cache</div>
+    </div>
+  </div>
+
+  <!-- PINTEREST-STYLE MEDIA LIBRARY OVERLAY -->
+  <div class="library-overlay" id="libraryOverlay" role="dialog" aria-label="Media Library" aria-hidden="true">
+    <div class="library-shell">
+      <div class="library-hdr">
+        <div class="library-hdr-left">
+          <span class="library-title">Library</span>
+          <span class="history-count" id="libraryCount"></span>
+        </div>
+        <div class="library-tabs" id="libraryTabs" role="tablist">
+          <button type="button" class="win-tab active" data-cat="all">All</button>
+          <button type="button" class="win-tab" data-cat="generated">Generated</button>
+          <button type="button" class="win-tab" data-cat="web">Uploads</button>
+          <button type="button" class="win-tab" data-cat="discord">Discord</button>
+          <button type="button" class="win-tab" data-cat="plots">Plots</button>
+        </div>
+        <button type="button" class="window-close" id="btnCloseLibrary" title="Close (Esc)">&times;</button>
+      </div>
+      <div class="library-body" id="libraryBody">
+        <div class="library-masonry" id="libraryGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- IMAGE LIGHTBOX (LARGER PREVIEW) -->
+  <div class="image-lightbox" id="imageLightbox" role="dialog" aria-label="Image Preview" aria-hidden="true">
+    <button type="button" class="lightbox-close" id="btnCloseLightbox" title="Close (Esc)">&times;</button>
+    <div class="lightbox-frame">
+      <img class="lightbox-img" id="lightboxImg" alt="Full preview" />
+      <div class="lightbox-caption" id="lightboxCaption"></div>
+    </div>
+  </div>
+
+  <canvas id="imgCanvas" width="224" height="224" style="display:none"></canvas>
+
+  <script src="/js/vendor/marked/marked.min.js"></script>
+  <script src="/js/vendor/highlight/highlight.min.js"></script>
+  <script src="/js/vendor/katex/katex.min.js"></script>
+  <script src="/js/markdown.js"></script>
+  <script src="/js/bg_anim.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/library.js"></script>
+</body>
+</html>
